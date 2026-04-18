@@ -1,98 +1,195 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useCallback, useState } from "react";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function NumberGrid() {
+  const [size, setSize] = useState(10);
+  const [inputVal, setInputVal] = useState("10");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [neighbors, setNeighbors] = useState<Set<number>>(new Set());
 
-export default function HomeScreen() {
+  const handleCellClick = useCallback(
+    (idx: number) => {
+      const row = Math.floor(idx / size);
+      const col = idx % size;
+      const newNeighbors = new Set<number>();
+
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = row + dr;
+          const nc = col + dc;
+          if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+            newNeighbors.add(nr * size + nc);
+          }
+        }
+      }
+
+      setSelected(idx);
+      setNeighbors(newNeighbors);
+    },
+    [size]
+  );
+
+  const handleRegenerate = () => {
+    const val = parseInt(inputVal, 10);
+    if (!isNaN(val) && val >= 2 && val <= 20) {
+      setSize(val);
+      setSelected(null);
+      setNeighbors(new Set());
+    }
+  };
+
+  const pad = size > 10 ? 3 : 2;
+  const fmt = (n: number) => String(n).padStart(pad, "0");
+
+  const sortedNeighbors = Array.from(neighbors).sort((a, b) => a - b);
+
+  const cellSize = size > 15 ? 28 : size > 10 ? 32 : 36;
+  const fontSize = size > 15 ? 10 : size > 10 ? 11 : 12;
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <div style={styles.container}>
+      <h2 style={styles.title}>App</h2>
+      <hr style={styles.divider} />
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {/* Grid */}
+      <div style={styles.gridWrap}>
+        <div
+          style={{
+            display: "inline-grid",
+            gridTemplateColumns: `repeat(${size}, ${cellSize}px)`,
+            border: "1px solid #ccc",
+          }}
+        >
+          {Array.from({ length: size * size }, (_, i) => {
+            const isSelected = selected === i;
+            const isNeighbor = neighbors.has(i);
+            return (
+              <div
+                key={i}
+                onClick={() => handleCellClick(i)}
+                style={{
+                  width: cellSize,
+                  height: cellSize,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize,
+                  cursor: "pointer",
+                  border: "0.5px solid #ccc",
+                  userSelect: "none",
+                  backgroundColor: isSelected
+                    ? "#2979FF"
+                    : isNeighbor
+                    ? "#BBDEFB"
+                    : "#fff",
+                  color: isSelected ? "#fff" : "#222",
+                  fontWeight: isSelected ? 600 : 400,
+                  transition: "background-color 0.1s",
+                }}
+              >
+                {fmt(i)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Info */}
+      <div style={styles.infoBox}>
+        {selected !== null ? (
+          <>
+            <p style={styles.infoText}>
+              selected = {fmt(selected)}
+            </p>
+            <p style={styles.infoText}>
+              {sortedNeighbors.map(fmt).join(", ")}
+            </p>
+          </>
+        ) : (
+          <p style={styles.infoText}>Select a number to see its neighbors.</p>
+        )}
+      </div>
+
+      {/* Controls */}
+      <p style={styles.label}>Enter the number of Rows and Columns:</p>
+      <input
+        type="number"
+        min={2}
+        max={20}
+        value={inputVal}
+        onChange={(e) => setInputVal(e.target.value)}
+        style={styles.input}
+      />
+      <button onClick={handleRegenerate} style={styles.button}>
+        REGENERATE
+      </button>
+    </div>
   );
 }
 
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+const styles: Record<string, React.CSSProperties> = {
+  container: {
+    fontFamily: "sans-serif",
+    maxWidth: 600,
+    margin: "0 auto",
+    padding: "16px 20px",
+    backgroundColor: "#f5f5f5",
+    minHeight: "100vh",
   },
-  stepContainer: {
-    gap: 8,
+  title: {
+    fontSize: 22,
+    fontWeight: 600,
+    margin: "0 0 12px",
+    color: "#111",
+  },
+  divider: {
+    border: "none",
+    borderTop: "1px solid #ddd",
+    margin: "0 0 20px",
+  },
+  gridWrap: {
+    display: "flex",
+    justifyContent: "center",
+    marginBottom: 16,
+    overflowX: "auto",
+  },
+  infoBox: {
+    minHeight: 48,
+    marginBottom: 16,
+  },
+  infoText: {
+    margin: "2px 0",
+    fontSize: 14,
+    color: "#222",
+  },
+  label: {
+    fontSize: 14,
     marginBottom: 8,
+    color: "#333",
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  input: {
+    display: "block",
+    width: "100%",
+    padding: "10px",
+    fontSize: 16,
+    textAlign: "center",
+    border: "1px solid #ccc",
+    borderRadius: 6,
+    marginBottom: 10,
+    boxSizing: "border-box",
+    backgroundColor: "#fff",
   },
-});
+  button: {
+    display: "block",
+    width: "100%",
+    padding: "14px",
+    fontSize: 15,
+    fontWeight: 700,
+    letterSpacing: "0.08em",
+    backgroundColor: "#2979FF",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    cursor: "pointer",
+  },
+};
